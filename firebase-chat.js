@@ -47,4 +47,25 @@ export function initAuth() {
 
 // メッセージ送信（Firestoreルールに合わせて text / name / myKey を含める）
 export async function sendMessage({ roomId, text, name, myKey }) {
-  const trimmed = String(text ??
+  const trimmed = String(text ?? "").trim();
+  if (!trimmed) return;
+  await initAuth();
+  await addDoc(collection(db, "rooms", roomId, "messages"), {
+    text: trimmed,
+    name: String(name ?? "").trim() || "匿名",
+    myKey: String(myKey ?? ""),
+    createdAt: serverTimestamp()
+  });
+}
+
+export function subscribeMessages(roomId, callback, maxCount = 50) {
+  const q = query(
+    collection(db, "rooms", roomId, "messages"),
+    orderBy("createdAt", "desc"),
+    limit(maxCount)
+  );
+  return onSnapshot(q, (snapshot) => {
+    const items = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })).reverse();
+    callback(items);
+  });
+}
